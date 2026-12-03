@@ -19,12 +19,6 @@ import com.tapsdk.tapad.TapAdNative;
 import com.tapsdk.tapad.TapRewardVideoAd;
 import com.tapsdk.tapad.AdRequest;
 
-import com.tencent.mm.opensdk.openapi.IWXAPI;
-import com.tencent.mm.opensdk.openapi.WXAPIFactory;
-import com.tencent.mm.opensdk.modelpay.PayReq;
-
-import org.json.JSONObject;
-import org.json.JSONException;
 
 /**
  * 合成星核 — 主 Activity
@@ -32,8 +26,6 @@ import org.json.JSONException;
  * WebView 壳 + JavascriptInterface 桥接
  * H5 通过 window.AndroidBridge 调用：
  * - showRewardAd() → Dirichlet (TapADN) 激励视频
- * - payWechat(orderJson) → 微信支付
- * - payAlipay(orderInfo) → 支付宝支付
  * 
  * 广告 SDK: Dirichlet Ad SDK 4.2.8.0
  * 媒体 ID: 1104682
@@ -46,22 +38,16 @@ public class MainActivity extends Activity {
     // === Dirichlet 广告配置 ===
     private static final long MEDIA_ID = 1104682L;               // 媒体 ID
     private static final String MEDIA_NAME = "合成星核";          // 媒体名称
-    private static final String MEDIA_KEY = "3eYKVEB0dywPMulSNuCwTuVqHqNKfmq54nvoil25WQBqv6kOVG9NxaNZoMNOua2C"; // 媒体密钥
+    private static final String MEDIA_KEY = "";                  // 媒体密钥：请在本地或 CI 注入，勿入库
     private static final long REWARD_SPACE_ID = 1059505L;       // 激励视频推广位 ID
     
-    // === 支付配置 ===
-    private static final String WX_APP_ID = "";                  // TODO: 微信开放平台 AppID
-    private static final String ALIPAY_APP_ID = "";              // TODO: 支付宝应用 ID
-
     private WebView webView;
     private TapAdNative tapAdNative;
     private TapRewardVideoAd mRewardVideoAd;
-    private IWXAPI wxAPI;
     private Handler mainHandler = new Handler(Looper.getMainLooper());
 
     // 广告回调结果（H5 通过 JS 轮询）
     private String adResult = ""; // "" | "completed" | "skipped" | "failed"
-    private String payResult = ""; // "" | "success" | "cancel" | "failed"
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,12 +55,6 @@ public class MainActivity extends Activity {
 
         // 初始化 Dirichlet 广告 SDK
         initTapAd();
-
-        // 初始化微信 SDK
-        if (!WX_APP_ID.isEmpty()) {
-            wxAPI = WXAPIFactory.createWXAPI(this, WX_APP_ID, true);
-            wxAPI.registerApp(WX_APP_ID);
-        }
 
         // 创建 WebView
         webView = new WebView(this);
@@ -227,58 +207,6 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 调起微信支付
-     */
-    private void payWechat(String orderJson) {
-        if (wxAPI == null) {
-            Log.e(TAG, "微信 SDK 未初始化");
-            payResult = "failed";
-            return;
-        }
-
-        try {
-            JSONObject order = new JSONObject(orderJson);
-            PayReq req = new PayReq();
-            req.appId = order.getString("appid");
-            req.partnerId = order.getString("partnerid");
-            req.prepayId = order.getString("prepayid");
-            req.nonceStr = order.getString("noncestr");
-            req.timeStamp = String.valueOf(order.getLong("timestamp"));
-            req.packageValue = order.getString("package");
-            req.sign = order.getString("sign");
-            
-            wxAPI.sendReq(req);
-            payResult = ""; // 等待回调
-        } catch (JSONException e) {
-            Log.e(TAG, "微信支付参数解析失败", e);
-            payResult = "failed";
-        }
-    }
-
-    /**
-     * 调起支付宝支付
-     */
-    private void payAlipay(String orderInfo) {
-        new Thread(() -> {
-            try {
-                // TODO: 实际调用支付宝 SDK
-                // PayTask payTask = new PayTask(MainActivity.this);
-                // Map<String, String> result = payTask.payV2(orderInfo, true);
-                // String resultStatus = parseResult(result.get("result"));
-                // if ("9000".equals(resultStatus)) payResult = "success";
-                // else if ("6001".equals(resultStatus)) payResult = "cancel";
-                // else payResult = "failed";
-                
-                Log.d(TAG, "支付宝支付: " + orderInfo);
-                payResult = "success"; // 模拟成功
-            } catch (Exception e) {
-                Log.e(TAG, "支付宝支付异常", e);
-                payResult = "failed";
-            }
-        }).start();
-    }
-
-    /**
      * 获取设备 ID（用于广告奖励验证）
      */
     private String getOrCreateDeviceId() {
@@ -315,26 +243,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void payWechat(String orderJson) {
-            mainHandler.post(() -> payWechat(orderJson));
-        }
-
-        @JavascriptInterface
-        public void payAlipay(String orderInfo) {
-            payAlipay(orderInfo);
-        }
-
-        @JavascriptInterface
-        public String getPayResult() {
-            return payResult;
-        }
-
-        @JavascriptInterface
-        public void resetPayResult() {
-            payResult = "";
-        }
-
-        @JavascriptInterface
         public String getDeviceId() {
             return getOrCreateDeviceId();
         }
@@ -363,9 +271,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (wxAPI != null) {
-            wxAPI.detach();
-        }
         super.onDestroy();
     }
 }

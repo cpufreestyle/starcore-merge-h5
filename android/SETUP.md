@@ -5,8 +5,6 @@
 ```
 H5 游戏 (JavaScript)  ←→  AndroidBridge (JavascriptInterface)  ←→  Android Native
                                                                     ├── Dirichlet (TapADN) 广告 SDK
-                                                                    ├── 微信支付 SDK
-                                                                    └── 支付宝 SDK
 ```
 
 ## 已配置信息
@@ -16,7 +14,7 @@ H5 游戏 (JavaScript)  ←→  AndroidBridge (JavascriptInterface)  ←→  And
 | 广告平台 | Dirichlet (TapADN) | ssp.dirichlet.cn |
 | 媒体 ID | 1104682 | Dirichlet 后台创建 |
 | 媒体名称 | 合成星核 | — |
-| 媒体密钥 | 3eYKVEB0dywPMulSNuCwTuVqHqNKfmq54nvoil25WQBqv6kOVG9NxaNZoMNOua2C | Dirichlet 后台查看 |
+| 媒体密钥 | （已从仓库移除）请在本地注入 `MainActivity.MEDIA_KEY` | Dirichlet 后台查看 |
 | 推广位 ID | 1059505 | 激励视频-竖屏 |
 | 推广位属性 | 测试 | 资质审核通过后切换为正式 |
 
@@ -24,7 +22,6 @@ H5 游戏 (JavaScript)  ←→  AndroidBridge (JavascriptInterface)  ←→  And
 
 | 模式 | 触发条件 | 广告 | 充值 |
 |------|----------|------|------|
-| Native | 在 Android APK 内运行 | Dirichlet 原生激励视频 | 微信/支付宝原生支付 |
 | H5 | 在浏览器/TapTap WebView 内运行 | 5秒模拟广告 | 模拟支付（需服务端支持真实支付） |
 
 ### 自动检测
@@ -40,24 +37,29 @@ H5 游戏 (JavaScript)  ←→  AndroidBridge (JavascriptInterface)  ←→  And
 
 ### 还需配置的 ID
 
-#### 微信支付（`MainActivity.java`）
-```java
-private static final String WX_APP_ID = "your_wechat_app_id";  // 微信开放平台 AppID
+### 签名密钥（不入库）⚠️
+
+`android/app/release-key.keystore` 与 `android/app/keystore.properties` **已从仓库移除**，两者一旦入库即视为泄露：
+签名密钥一旦公开，任何人都能签出冒充本应用的 APK。首次构建请在本地生成（并确保 `keystore.properties`、`*.keystore` 始终被 gitignore）：
+
+```bash
+keytool -genkeypair -v -keystore android/app/release-key.keystore \
+  -alias starcore -keyalg RSA -keysize 2048 -validity 10000
+cat > android/app/keystore.properties <<'EOF'
+storePassword=<你自己的口令>
+keyPassword=<你自己的口令>
+keyAlias=starcore
+storeFile=release-key.keystore
+EOF
 ```
 
-获取方式：
-1. 登录 https://open.weixin.qq.com/
-2. 管理中心 → 移动应用 → 创建应用 → 获取 AppID
-3. 需要绑定包名 `com.starcore.merge` 和应用签名
+> 若此前用仓库中泄露的密钥签过 APK，那些 APK 应视为已被冒签，不再分发。
 
-#### 支付宝（`MainActivity.java`）
-```java
-private static final String ALIPAY_APP_ID = "your_alipay_app_id";  // 支付宝应用 ID
-```
+### 支付功能已移除
 
-获取方式：
-1. 登录 https://open.alipay.com/
-2. 开发者中心 → 我的应用 → 创建应用 → 获取 AppID
+原 H5 充值（微信/支付宝）与 `server/` 支付服务端已整体移除：本作无版号、无支付资质，
+`API_BASE` 为空时源码只会弹出**假的**「支付成功」，对外页面摆假支付界面既有合规风险也容易被误认为真能充值。
+`js/shop.js` 中的 `PAY_ENABLED = false` 即为此开关；`server/` 目录不再随仓库分发。
 
 ## JS Bridge 接口
 
@@ -69,10 +71,6 @@ H5 通过 `window.AndroidBridge` 调用以下方法：
 | `showRewardAd()` | 无 | void | 展示 Dirichlet 激励视频 |
 | `getAdResult()` | 无 | `""\|"completed"\|"skipped"\|"failed"` | 获取广告结果 |
 | `resetAdResult()` | 无 | void | 重置广告结果 |
-| `payWechat(orderJson)` | 微信支付参数 JSON | void | 调起微信支付 |
-| `payAlipay(orderInfo)` | 支付宝订单信息 | void | 调起支付宝支付 |
-| `getPayResult()` | 无 | `""\|"success"\|"cancel"\|"failed"` | 获取支付结果 |
-| `resetPayResult()` | 无 | void | 重置支付结果 |
 | `getDeviceId()` | 无 | `string` | 获取设备 ID |
 | `showToast(msg)` | 消息文本 | void | 显示原生 Toast |
 
@@ -87,7 +85,6 @@ H5 通过 `window.AndroidBridge` 调用以下方法：
 ### 方法一：Android Studio
 1. 打开 Android Studio
 2. Open → 选择 `taptap-game/android/` 目录
-3. 配置 `MainActivity.java` 中的微信/支付宝 ID（广告已配好）
 4. Build → Generate Signed Bundle/APK → Build APK
 
 ### 方法二：Gradle 命令行
@@ -111,7 +108,6 @@ cd taptap-game/android
 taptap-game/
 ├── android/                    # Android 壳项目
 │   ├── app/
-│   │   ├── build.gradle         # 模块配置（Dirichlet/微信/支付宝依赖）
 │   │   ├── proguard-rules.pro   # 混淆规则
 │   │   └── src/main/
 │   │       ├── AndroidManifest.xml
@@ -120,7 +116,6 @@ taptap-game/
 │   │       ├── assets/web/      # H5 游戏文件（打包时自动加载）
 │   │       ├── java/com/starcore/merge/
 │   │       │   ├── MainActivity.java      # 主 Activity + JS Bridge
-│   │       │   └── WXPayEntryActivity.java # 微信支付回调
 │   │       └── res/
 │   │           ├── values/styles.xml
 │   │           └── xml/
@@ -141,7 +136,6 @@ taptap-game/
 ## 后续步骤
 
 1. **下载 AAR 文件**：从 Dirichlet 文档页面下载 `dirichlet_ad_4.2.8.0.aar`
-2. **配置支付**：在微信/支付宝开放平台创建应用，获取 AppID
 3. **打包 APK**：使用 Android Studio 或 Gradle 构建
 4. **测试广告**：在测试设备上验证激励视频广告加载和展示
 5. **上传 TapTap**：将 APK 上传到 TapTap 开发者后台

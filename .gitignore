@@ -32,3 +32,19 @@ patches/
 
 # 本地 IDE / 工作记忆数据（不入库）
 .codebuddy/
+
+# 签名密钥与支付配置（严禁入库：泄露即可被冒签 / 刷量）
+*.keystore
+*.jks
+keystore.properties
+android/app/keystore.properties
+.env
+.env.example
+server/
+
+# 构建产物
+*.apk
+*.aab
+android/app/build/
+android/.gradle/
+starcore-merge-h5*.zip

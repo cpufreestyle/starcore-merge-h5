@@ -10,6 +10,22 @@
   console.log('[Shop] Running in ' + (isNative ? 'Native Android' : 'H5 Browser') + ' mode');
 
   // === 配置 ===
+  /* 本仓库不提供任何真钱入口（无版号、无支付资质）。
+   * 星核商店里只有「💎 星核币」那一档是人民币计价（¥6 / ¥25 / ¥50 / ¥128），
+   * 通行证与皮肤花的是游戏内金币，不属于付费墙，因此保留。
+   * 关掉的原因：API_BASE 为空时源码会直接走 simulatePayment() 弹出假的「支付成功」
+   * ——对外页面上摆假的微信/支付宝支付界面，既有合规风险也容易被当成真能充值。
+   * 支付服务端（server/）与签名密钥已一并从本仓库移除。 */
+  const PAY_ENABLED = false;
+
+  /* 独立发行版保留激励广告（TapADN / TapTap 官方渠道）。
+   * ⚠️ 但要注意：未配置广告 SDK 时源码会走 showFallbackAd()——一个 5 秒假进度条，
+   * 奖励 20💎 且**没有每日次数上限**，实测可反复领取（约 240💎/分钟）；
+   * 而离线自动产出只有 6💎/小时、封顶 12 小时（72💎/天），
+   * 皮肤 100–200💎、通行证 300💎，等于连点三分钟就把商店全解锁，成长体系失效。
+   * 对外发行前请接真实广告位，并自行评估这处数值平衡。 */
+  const AD_ENABLED = true;
+
   const CONFIG = {
     API_BASE: '',        // 服务端 API（可选）
     CSJ_AD_SLOT: '',     // 穿山甲广告位 ID（原生模式由 Android 端配置）
@@ -30,6 +46,7 @@
   ];
 
   function showAd(rewardIndex, callback) {
+    if (!AD_ENABLED) { if (callback) callback(false); return; }
     if (adWatching) return;
     adWatching = true;
     adCallback = callback;
@@ -316,6 +333,7 @@
   ];
 
   function buyCoins(packId) {
+    if (!PAY_ENABLED) { toast('此版本不含充值功能'); return; }
     const pack = COIN_PACKS.find(p => p.id === packId);
     if (!pack) return;
 
@@ -738,7 +756,12 @@
     }
 
     const coinsEl = document.getElementById('shopCoins');
-    if (coinsEl) {
+    if (coinsEl && !PAY_ENABLED) {
+      // 连同「💎 星核币」小节标题一起收起，不留空壳
+      const sec = coinsEl.closest('.shop-section');
+      if (sec) sec.style.display = 'none';
+      coinsEl.innerHTML = '';
+    } else if (coinsEl) {
       coinsEl.innerHTML = COIN_PACKS.map(p =>
         '<div class="shop-item" data-coin="' + p.id + '">' +
         (p.badge ? '<span class="shop-item-badge">' + p.badge + '</span>' : '') +
@@ -770,7 +793,7 @@
         passEl.className = 'shop-pass';
         passEl.innerHTML =
           '<div class="shop-pass-title">🎫 星核通行证</div>' +
-          '<div class="shop-pass-desc">30天权益 · 每日30💎+道具 · 广告奖励双倍 · 专属身份</div>' +
+          '<div class="shop-pass-desc">30天权益 · 每日30💎+道具' + (AD_ENABLED ? ' · 广告奖励双倍' : '') + ' · 专属身份</div>' +
           '<button class="btn primary" id="passBuyBtn">💎 300 购买</button>';
         const buyBtn = document.getElementById('passBuyBtn');
         if (buyBtn) buyBtn.addEventListener('click', buyPass);
@@ -807,7 +830,8 @@
         document.getElementById('shopOverlay').classList.add('hidden');
       });
       const adBtn = document.getElementById('adBtn');
-      if (adBtn) adBtn.addEventListener('click', () => {
+      if (adBtn && !AD_ENABLED) { adBtn.style.display = 'none'; }
+      else if (adBtn) adBtn.addEventListener('click', () => {
         const rewardIndex = passData.active ? 2 : 0;
         showAd(rewardIndex, null);
       });

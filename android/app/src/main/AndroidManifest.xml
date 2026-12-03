@@ -53,17 +53,5 @@
                 tools:replace="android:resource" />
         </provider>
 
-        <!-- 微信支付回调 Activity -->
-        <activity
-            android:name=".WXPayEntryActivity"
-            android:exported="true"
-            android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="starcore_wx" />
-            </intent-filter>
-        </activity>
-
     </application>
 </manifest>
