@@ -7,9 +7,9 @@
   <meta name="description" content="合成星核 - 一款轻量上头的休闲益智游戏，点击相邻同色能量核心合成更高级星核，挑战连锁爆发。" />
   <title>合成星核 · Star Core Merge</title>
   <link rel="manifest" href="manifest.json" />
-  <!-- 广告 SDK 预连接：提前完成 DNS 解析与 TLS 握手，首次看广告更快 -->
-  <link rel="dns-prefetch" href="//qzs.qq.com" />
-  <link rel="preconnect" href="https://qzs.qq.com" crossorigin />
+  <!-- 广告 SDK 预连接已移除：包体内未配置真实广告位（ads.js 为适配器，ID 是占位符），
+       保留这两行只会让浏览器对广告域提前完成 DNS+TLS 建连，属无谓外联，
+       且 TapTap 大陆审核会据此判定为含优量汇广告。与 arcade 内副本保持一致。 -->
   <link rel="apple-touch-icon" href="store/icon-192.png" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -84,7 +84,7 @@
   <div id="menuOverlay" class="overlay">
     <div class="panel">
       <h1 class="logo">合成星核</h1>
-      <p class="sub">STAR CORE MERGE</p>
+      <p class="sub">四种玩法 · 连击不停</p>
       <p class="desc">点击相邻同色能量核心，合成更高级星核。<br />把星核推到顶级，它会爆发并连锁清场！</p>
       <button class="btn primary" data-mode="classic">无尽模式</button>
       <button class="btn" data-mode="timed">计时挑战 · 60 秒</button>
