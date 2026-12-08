@@ -61,6 +61,19 @@ EOF
 `API_BASE` 为空时源码只会弹出**假的**「支付成功」，对外页面摆假支付界面既有合规风险也容易被误认为真能充值。
 `js/shop.js` 中的 `PAY_ENABLED = false` 即为此开关；`server/` 目录不再随仓库分发。
 
+### ⚠️ 构建前必须同步内嵌资源
+
+`android/app/src/main/assets/web/` 是根目录 web 源码的**拷贝**，不会自动更新。
+构建 APK 前务必执行：
+
+```bash
+node scripts/sync-android-assets.mjs       # 同步
+node scripts/sync-android-assets.mjs --check  # 只检查是否有差异
+```
+
+> 历史教训：该副本曾长期落后，在根目录已移除支付能力之后仍带着 `COIN_PACKS`
+> 与 `simulatePayment()` 假支付弹窗，且被 git 跟踪在公开仓库里。
+
 ## JS Bridge 接口
 
 H5 通过 `window.AndroidBridge` 调用以下方法：

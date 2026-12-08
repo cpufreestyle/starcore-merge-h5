@@ -10,6 +10,24 @@
   console.log('[Shop] Running in ' + (isNative ? 'Native Android' : 'H5 Browser') + ' mode');
 
   // === 配置 ===
+  /* 本仓库不提供任何真钱入口（无版号、无支付资质）。
+   * 星核商店里只有「💎 星核币」那一档是人民币计价（¥6 / ¥25 / ¥50 / ¥128），
+   * 通行证与皮肤花的是游戏内金币，不属于付费墙，因此保留。
+   * 关掉的原因：API_BASE 为空时源码会直接走 simulatePayment() 弹出假的「支付成功」
+   * ——对外页面上摆假的微信/支付宝支付界面，既有合规风险也容易被当成真能充值。
+   * 支付服务端（server/）与签名密钥已一并从本仓库移除。 */
+  const PAY_ENABLED = false;
+
+  /* 独立发行版保留激励广告入口，但**只认真广告**：
+   *   - 原生壳走 AndroidBridge → TapADN（需在 MainActivity 注入 MEDIA_KEY）
+   *   - H5 走 index.html 的 window.AD_CONFIG（优量汇 ylhAppId + ylhSlotId）
+   * 两者都没配置时入口隐藏且不发奖励——判定见下方 AD_AVAILABLE。
+   * 历史问题：旧实现在未配置广告时会播一个 5 秒假进度条白送 20💎，且**无每日次数上限**
+   * （约 240💎/分钟）；而离线自动产出只有 6💎/小时、封顶 12 小时（72💎/天），
+   * 皮肤 100–200💎、通行证 300💎，连点三分钟就能把商店全解锁，成长体系失效。
+   * 该假广告分支（showFallbackAd）已整段删除。 */
+  const AD_ENABLED = true;
+
   const CONFIG = {
     API_BASE: '',        // 服务端 API（可选）
     CSJ_AD_SLOT: '',     // 穿山甲广告位 ID（原生模式由 Android 端配置）
@@ -17,6 +35,18 @@
     WX_MCH_ID: '',       // 微信商户号
     ALIPAY_APP_ID: '',   // 支付宝应用 ID
   };
+
+  /* 真实广告是否可用：
+   *   - 原生壳：window.AndroidBridge → TapADN（需注入 MEDIA_KEY 才有填充）
+   *   - H5：index.html 里 window.AD_CONFIG 填了优量汇 appId + slotId
+   * 两者都没有时隐藏「看广告」入口，且**绝不发放奖励**。
+   * 原实现在这里会播 5 秒假进度条白送 20💎 且无每日上限（≈240💎/分钟），
+   * 对比离线产出 6💎/小时、封顶 72💎/天，三分钟就能刷穿整个商店。 */
+  function h5AdConfigured() {
+    const c = window.AD_CONFIG || {};
+    return !!(c.ylhAppId && c.ylhSlotId);
+  }
+  const AD_AVAILABLE = AD_ENABLED && (isNative || h5AdConfigured());
 
   // === 广告系统 ===
   let adWatching = false;
@@ -30,6 +60,11 @@
   ];
 
   function showAd(rewardIndex, callback) {
+    if (!AD_AVAILABLE) {
+      if (callback) callback(false);
+      toast('广告暂不可用，请稍后再试');
+      return;
+    }
     if (adWatching) return;
     adWatching = true;
     adCallback = callback;
@@ -47,7 +82,10 @@
     )) {
       // 真实激励视频已发起（js/ads.js），结果由 StarAds 回调接管
     } else {
-      showFallbackAd();
+      // 没有可用的真实广告：直接结束，不发奖励（原先此处播假广告白送 💎）
+      adWatching = false;
+      if (adCallback) { adCallback(false); adCallback = null; }
+      toast('广告暂不可用，请稍后再试');
     }
   }
 
@@ -119,12 +157,10 @@
         toast('已跳过广告，未获得奖励');
       } else if (result === 'failed') {
         clearInterval(pollInterval);
-        tip.textContent = '⚠️ 广告加载失败，使用备用方式…';
-        // 降级到 fallback
-        setTimeout(() => {
-          overlay.classList.add('hidden');
-          showFallbackAd();
-        }, 800);
+        overlay.classList.add('hidden');
+        adWatching = false;
+        if (adCallback) { adCallback(false); adCallback = null; }
+        toast('广告加载失败，未获得奖励');
       } else if (pollCount >= maxPoll) {
         clearInterval(pollInterval);
         overlay.classList.add('hidden');
@@ -133,50 +169,6 @@
         if (adCallback) { adCallback(false); adCallback = null; }
       }
     }, 100);
-  }
-
-  // === Fallback 广告（H5 模式 / 原生失败降级） ===
-  function showFallbackAd() {
-    const overlay = document.getElementById('adOverlay');
-    const desc = document.getElementById('adDesc');
-    const rewardEl = document.getElementById('adReward');
-    const progressFill = document.getElementById('adProgressFill');
-    const tip = document.getElementById('adTip');
-    const claimBtn = document.getElementById('adClaimBtn');
-    const skipBtn = document.getElementById('adSkipBtn');
-
-    desc.textContent = '观看完整广告获取免费奖励';
-    rewardEl.textContent = '🎁 奖励：' + adRewardConfig.icon + ' ' + adRewardConfig.desc;
-    progressFill.style.width = '0%';
-    tip.textContent = '广告加载中…';
-    claimBtn.classList.add('hidden');
-    skipBtn.textContent = '跳过（无奖励）';
-    skipBtn.onclick = function () {
-      clearInterval(interval);
-      onAdSkip();
-    };
-    overlay.classList.remove('hidden');
-
-    let progress = 0;
-    const adDuration = 5000;
-    const interval = setInterval(() => {
-      progress += 2;
-      progressFill.style.width = progress + '%';
-      if (progress < 100) {
-        tip.textContent = '广告播放中… ' + Math.ceil((100 - progress) / 2) + '秒';
-      } else {
-        clearInterval(interval);
-        tip.textContent = '✅ 广告播放完毕！';
-        claimBtn.classList.remove('hidden');
-        skipBtn.textContent = '放弃奖励';
-        claimBtn.onclick = function () {
-          overlay.classList.add('hidden');
-          adWatching = false;
-          grantAdReward();
-          if (adCallback) { adCallback(true); adCallback = null; }
-        };
-      }
-    }, adDuration / 50);
   }
 
   // 发放广告奖励
@@ -316,6 +308,7 @@
   ];
 
   function buyCoins(packId) {
+    if (!PAY_ENABLED) { toast('此版本不含充值功能'); return; }
     const pack = COIN_PACKS.find(p => p.id === packId);
     if (!pack) return;
 
@@ -738,7 +731,12 @@
     }
 
     const coinsEl = document.getElementById('shopCoins');
-    if (coinsEl) {
+    if (coinsEl && !PAY_ENABLED) {
+      // 连同「💎 星核币」小节标题一起收起，不留空壳
+      const sec = coinsEl.closest('.shop-section');
+      if (sec) sec.style.display = 'none';
+      coinsEl.innerHTML = '';
+    } else if (coinsEl) {
       coinsEl.innerHTML = COIN_PACKS.map(p =>
         '<div class="shop-item" data-coin="' + p.id + '">' +
         (p.badge ? '<span class="shop-item-badge">' + p.badge + '</span>' : '') +
@@ -770,7 +768,7 @@
         passEl.className = 'shop-pass';
         passEl.innerHTML =
           '<div class="shop-pass-title">🎫 星核通行证</div>' +
-          '<div class="shop-pass-desc">30天权益 · 每日30💎+道具 · 广告奖励双倍 · 专属身份</div>' +
+          '<div class="shop-pass-desc">30天权益 · 每日30💎+道具' + (AD_AVAILABLE ? ' · 广告奖励双倍' : '') + ' · 专属身份</div>' +
           '<button class="btn primary" id="passBuyBtn">💎 300 购买</button>';
         const buyBtn = document.getElementById('passBuyBtn');
         if (buyBtn) buyBtn.addEventListener('click', buyPass);
@@ -807,7 +805,8 @@
         document.getElementById('shopOverlay').classList.add('hidden');
       });
       const adBtn = document.getElementById('adBtn');
-      if (adBtn) adBtn.addEventListener('click', () => {
+      if (adBtn && !AD_AVAILABLE) { adBtn.style.display = 'none'; }
+      else if (adBtn) adBtn.addEventListener('click', () => {
         const rewardIndex = passData.active ? 2 : 0;
         showAd(rewardIndex, null);
       });
