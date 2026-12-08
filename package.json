@@ -1,6 +1,6 @@
 {
   "name": "starcore-merge-h5",
-  "version": "1.5.0",
+  "version": "1.5.2",
   "description": "合成星核 — 纯前端 H5 合成消除游戏。离线运行：无服务端、无支付、不收集个人信息。",
   "private": true,
   "type": "module",
